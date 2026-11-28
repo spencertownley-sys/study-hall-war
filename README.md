@@ -8,4 +8,13 @@ Draw the hills, parachute troops in, grab tanks, call in choppers and bombers, a
 - **2 players:** share one screen. Each player taps their own half of the page, or use the keyboard.
   Blue: A/D aim, W/S pick, Space drop. Red: ←/→ aim, ↑/↓ pick, Enter drop.
 
-The whole game is one file, `index.html`, with no build step.
+- **Online:** two devices. One player presses Host and gets a four-letter room code or an invite link. The other joins with it and plays the red pen.
+
+The whole game is one file, `index.html`. `build.sh` wraps the game source into that file.
+
+## Online play and data
+
+Online play connects the two devices directly with WebRTC. The PeerJS library is loaded from unpkg.com and its
+public server (0.peerjs.com) introduces the two devices, so each device's IP address is visible to that server
+and to the other player. Only game moves are sent. The game has no accounts, analytics or ads, and stores
+nothing. The host's device runs the battle, so the match pauses if the host's tab is hidden.
