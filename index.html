@@ -914,6 +914,8 @@ function netClose(msg) {
 function loadPeer() {
   return window.Peer ? Promise.resolve() : new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    // SRI pins the exact peerjs 1.5.4 build (sha384 of the npm package's dist/peerjs.min.js).
+    s.integrity = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR'; s.crossOrigin = 'anonymous';
     s.onload = res; s.onerror = () => rej(new Error('load')); document.head.append(s);
   });
 }
