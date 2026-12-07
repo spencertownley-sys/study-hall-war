@@ -55,6 +55,25 @@ button.primary{background:var(--blue);border-color:var(--blue);color:var(--paper
 #codeIn{font:inherit;width:5.2em;padding:.25em .5em;border:2px solid var(--pencil);border-radius:var(--sketch);background:var(--paper);color:var(--pencil);text-transform:uppercase;letter-spacing:.12em}
 #codeIn:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 #netMsg{margin:8px 0;user-select:text;-webkit-user-select:text}
+.seg .lbl{margin-right:2px}
+#menu{font-size:.9rem;padding:.15em .7em}
+#tools.free .ink,#tools.free .cost{display:none}
+#tools.free .tool{touch-action:none}
+.frow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.frow .seg{margin:0}
+#pens .p0pen[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:var(--paper)}
+#pens .p1pen[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:var(--paper)}
+.p0pen{color:var(--blue);border-color:var(--blue)} .p1pen{color:var(--red);border-color:var(--red)}
+#tlRead{font-size:.9rem;flex:1 1 200px;min-width:0}
+.track{position:relative;border:2px solid var(--rule);border-radius:var(--sketch);background:var(--paper);margin-top:2px;min-height:48px;overflow:hidden;touch-action:none}
+.tick{position:absolute;bottom:0;font-size:.75rem;color:var(--pencil);opacity:.6;transform:translateX(-50%);pointer-events:none;font-variant-numeric:tabular-nums}
+.tick::before{content:"";position:absolute;left:50%;bottom:100%;height:200px;border-left:1px dashed var(--rule)}
+.chip{position:absolute;transform:translateX(-50%);padding:0 2px;line-height:0;background:var(--paper);border-radius:6px;cursor:grab;touch-action:none}
+.chip img{width:30px;height:21px;display:block;pointer-events:none}
+.chip.t0{border-color:var(--blue)} .chip.t1{border-color:var(--red)}
+.chip.sel{box-shadow:0 0 0 3px color-mix(in srgb,var(--pencil) 35%,transparent)}
+.chip.done{opacity:.35;cursor:default}
+#playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--pencil);pointer-events:none;left:0}
 .seg button{padding:.15em .8em}
 .seg button[aria-pressed="true"]{background:var(--pencil);color:var(--paper)}
 @media (max-width:720px){#tools.two .nm,#tools.two .cost i{display:none} #tools.two .toolrow{gap:2px} #tools.two .tool{padding:1px 0 2px}}
@@ -75,6 +94,7 @@ button.primary{background:var(--blue);border-color:var(--blue);color:var(--paper
       <div class="fort blue"><span>Blue fort</span><i class="bar"><b id="hp0"></b></i></div>
       <div class="fort red"><span>Red fort</span><i class="bar"><b id="hp1"></b></i></div>
     </div>
+    <button id="menu" type="button" hidden>Menu</button>
     <button id="snd" type="button" aria-pressed="true">Sound on</button>
   </header>
 
@@ -92,7 +112,15 @@ button.primary{background:var(--blue);border-color:var(--blue);color:var(--paper
         <button id="m1" type="button" aria-pressed="true">1 player</button>
         <button id="m2" type="button" aria-pressed="false">2 players</button>
         <button id="m3" type="button" aria-pressed="false">Online</button>
+        <button id="m4" type="button" aria-pressed="false">Free draw</button>
       </div>
+      <div class="row seg" role="group" aria-label="Computer difficulty" id="diffRow">
+        <span class="lbl">Computer:</span>
+        <button id="d-easy" type="button" aria-pressed="false">Easy</button>
+        <button id="d-normal" type="button" aria-pressed="true">Normal</button>
+        <button id="d-hard" type="button" aria-pressed="false">Hard</button>
+      </div>
+      <p id="freeHelp" hidden>Draw both armies yourself, then press Play to watch them fight. Units arrive in the order and rhythm you placed them. The timeline under the page shows when each one drops in, and you can drag it to change the timing.</p>
       <div id="onlineBox" hidden>
         <div class="row">
           <button id="btnHost" type="button">Host a game</button>
@@ -124,9 +152,22 @@ button.primary{background:var(--blue);border-color:var(--blue);color:var(--paper
   </div>
 
   <footer id="tools" class="gut" inert>
+    <div class="frow" id="freeTop" hidden>
+      <div class="row seg" role="group" aria-label="Pen" id="pens">
+        <button id="pen0" class="p0pen" type="button" aria-pressed="true">Blue pen</button>
+        <button id="pen1" class="p1pen" type="button" aria-pressed="false">Red pen</button>
+      </div>
+      <button id="btnPlay" class="primary" type="button">Play</button>
+      <button id="btnErase" type="button">Erase</button>
+      <button id="btnClear" type="button">Clear all</button>
+    </div>
     <div class="panels">
       <div class="panel p0" id="p0"><div class="ink"><span>Ink</span><i class="bar"><b id="inkBar0"></b></i><span class="inkNum" id="inkNum0">0</span></div><div class="toolrow" id="toolrow0"></div></div>
       <div class="panel p1" id="p1" hidden><div class="ink"><span>Ink</span><i class="bar"><b id="inkBar1"></b></i><span class="inkNum" id="inkNum1">0</span></div><div class="toolrow" id="toolrow1"></div></div>
+    </div>
+    <div id="freeTl" hidden>
+      <div class="frow"><span id="tlRead">Timeline</span></div>
+      <div class="track" id="track" aria-label="Timeline: when each unit drops in"><div id="playhead" hidden></div></div>
     </div>
     <p class="hint" id="hint">Tap the page to drop. Drag to look around. Keys 1–5 pick a unit.</p>
   </footer>
@@ -169,6 +210,15 @@ let hmap = new Float32Array(N), saved = new Float32Array(N), grass = [];
 let units = [], shots = [], fx = [], parts = [], planes = [], teams = [], bases = [];
 let mode = 'title', winner = null, endT = 0, time = 0, bt = 0, uid = 1, twoP = false;
 const tl = ['sol', 'sol'], cur = [400, W - 400];
+let battleId = 0, free = false, pmode = 1, diff = 'normal', pen = 0, plan = [], sel = null, lastPlaceReal = 0, lastPlaceT = 0, tlT = 20, tlDrag = null, palDrag = null;
+const spawned = new Set(), ICON = [{}, {}];
+const freeOn = () => free && mode !== 'title';
+const DIFF = {
+  easy: { name: 'Easy', inc: 3.6, ramp: .006, max: 6, think: [1.4, 3.2], counter: .3, smartBomb: false, steal: false, cap: 120 },
+  normal: { name: 'Normal', inc: 5.2, ramp: .012, max: 9, think: [.5, 1.8], counter: 1, smartBomb: false, steal: false, cap: 160 },
+  hard: { name: 'Hard', inc: 6.4, ramp: .02, max: 12, think: [.3, 1], counter: 1.6, smartBomb: true, steal: true, cap: 200 },
+};
+try { const d = localStorage.getItem('shw-diff'); if (DIFF[d]) diff = d; } catch (e) {}
 let me = 0, net = null, evq = [], peer = null, lastSnap = 0, roomCode = '';
 const isGuest = () => !!net && net.role === 'guest';
 let stats = { t: 0, drawn: 0, kills: 0 };
@@ -210,7 +260,9 @@ function los(x1, y1, x2, y2) {
 }
 
 /* ---------- spawning ---------- */
+function overLater() { const b = battleId; setTimeout(() => { if (b === battleId) showOver(); }, 1600); }
 function resetBattle() {
+  battleId++;
   units = []; shots = []; fx = []; parts = []; planes = []; winner = null; endT = 0;
   stats = { t: 0, drawn: 0, kills: 0 };
   teams = [0, 1].map(() => ({ ink: 70, cap: 160, aiT: R(.5, 2), want: null, wantX: 0 }));
@@ -222,9 +274,9 @@ function mkSol(team, x, type) {
   units.push({ id, sd: id * 13, kind: 'sol', team, type, x, y: -20 - R(0, 30), state: 'para', hp: 30, max: 30, cd: R(.2, 1), anim: R(0, 6),
     aim: team ? Math.PI : 0, spd: R(24, 32), range: (type === 'baz' ? 300 : 215) * R(.88, 1.08), tt: R(0, .25), tgt: null, kneel: false });
 }
-function mkTank(x) {
+function mkTank(x, crew) {
   const id = uid++;
-  units.push({ id, sd: id * 13, kind: 'tank', team: -1, x, y: -30, state: 'para', hp: 260, max: 260, cd: 1, aim: 0, spd: 19, range: 380 * R(.9, 1.05), tilt: 0, tt: 0, tgt: null });
+  units.push({ id, sd: id * 13, kind: 'tank', team: -1, crew: crew ?? -1, x, y: -30, state: 'para', hp: 260, max: 260, cd: 1, aim: 0, spd: 19, range: 380 * R(.9, 1.05), tilt: 0, tt: 0, tgt: null });
 }
 function mkHeli(team) {
   const id = uid++;
@@ -235,11 +287,14 @@ function buy(ti, kind, x) {
   if (tm.ink < COST[kind]) return 'need more ink!';
   if (kind !== 'bomb' && units.reduce((n, u) => n + (u.team === ti && u.kind !== 'base'), 0) >= 45) return 'page is full!';
   tm.ink -= COST[kind];
-  if (kind === 'sol' || kind === 'baz') mkSol(ti, x, kind === 'baz' ? 'baz' : 'rifle');
-  else if (kind === 'tank') mkTank(x);
-  else if (kind === 'heli') mkHeli(ti);
-  else planes.push({ team: ti, d: ti ? -1 : 1, x: ti ? W + 80 : -80, y: 75, tx: x, n: 0, cd: 0, sd: uid++ * 13 });
+  spawnUnit(ti, kind, x, false);
   return '';
+}
+function spawnUnit(ti, kind, x, placed) {
+  if (kind === 'sol' || kind === 'baz') mkSol(ti, x, kind === 'baz' ? 'baz' : 'rifle');
+  else if (kind === 'tank') mkTank(x, placed ? ti : -1);
+  else if (kind === 'heli') { mkHeli(ti); if (placed) { const u = units[units.length - 1]; u.x = u.hold = x; u.y = -40; } }
+  else planes.push({ team: ti, d: ti ? -1 : 1, x: ti ? W + 80 : -80, y: 75, tx: x, n: 0, cd: 0, sd: uid++ * 13 });
 }
 
 /* ---------- combat ---------- */
@@ -280,7 +335,7 @@ function kill(u) {
   } else {
     winner = 1 - u.team; endT = 0;
     say(u.x, u.y - 110, 'KABOOOM!', C.pencil, 40);
-    if (mode === 'battle') setTimeout(showOver, 1600);
+    if (mode === 'battle') overLater();
   }
 }
 function addFx(f) {
@@ -351,7 +406,7 @@ function upSol(u, dt) {
   u.y = ground(u.x);
 }
 function upTank(u, dt) {
-  if (u.state === 'para') { u.y += 85 * dt; const g = ground(u.x); if (u.y >= g) { u.y = g; u.state = 'empty'; puff(u.x, g); } return; }
+  if (u.state === 'para') { u.y += 85 * dt; const g = ground(u.x); if (u.y >= g) { u.y = g; u.state = 'empty'; puff(u.x, g); if (u.crew >= 0) { u.team = u.crew; u.state = 'go'; u.aim = u.team ? Math.PI : 0; } } return; }
   u.y = ground(u.x); u.tilt = Math.atan2(ground(u.x + 15) - ground(u.x - 15), 30);
   if (u.state === 'empty') return;
   const d = u.team ? -1 : 1;
@@ -374,7 +429,7 @@ function upHeli(u, dt) {
   u.tt -= dt; u.cd -= dt;
   if (u.tt <= 0) { u.tt = .3; u.tgt = seek(u, u.range, true, false); }
   let t = u.tgt; if (t && (t.dead || t.gone)) t = u.tgt = null;
-  if (!t) u.x = clamp(u.x + d * u.spd * dt, -60, W + 60);
+  if (!t && (u.hold == null || Math.abs(u.hold - u.x) > 3)) u.x = clamp(u.x + (u.hold == null ? d : Math.sign(u.hold - u.x)) * u.spd * dt, -60, W + 60);
   const ty = Math.max(70, ground(u.x) - 175) + Math.sin(time * 2 + u.sd) * 7;
   u.y += (ty - u.y) * Math.min(1, dt * 1.5);
   if (t && u.cd <= 0) {
@@ -454,36 +509,49 @@ function upFx(dt) {
 /* ---------- red pen (and the title-screen blue pen) ---------- */
 function aiThink(ti, dt) {
   const tm = teams[ti]; tm.aiT -= dt; if (tm.aiT > 0) return;
+  const P = ti === 1 && mode === 'battle' ? DIFF[diff] : DIFF.normal;
   const foes = units.filter(u => u.team === 1 - ti && !u.dead && u.kind !== 'base');
+  const d = ti ? -1 : 1, near = ti ? W - 160 : 160, far = ti ? W - DROP + 30 : DROP - 30;
+  if (P.steal && tm.ink >= COST.sol) {
+    const tank = units.find(u => u.kind === 'tank' && u.state === 'empty' && !u.dead && (ti ? u.x >= W - DROP : u.x <= DROP)
+      && !units.some(o => o.kind === 'sol' && o.team === ti && !o.dead && Math.abs(o.x - u.x) < 160));
+    if (tank) { buy(ti, 'sol', clamp(tank.x - d * 30, Math.min(near, far), Math.max(near, far))); tm.aiT = R(P.think[0], P.think[1]); return; }
+  }
   if (!tm.want) {
     const veh = foes.reduce((n, u) => n + (u.kind !== 'sol'), 0);
-    const opts = [['sol', 6], ['baz', 1.2 + veh * 2.5], ['tank', 1.3], ['heli', .9], ['bomb', foes.length > 4 ? 1.2 : 0]];
+    const opts = [['sol', 6], ['baz', 1.2 + veh * 2.5 * P.counter], ['tank', 1.3], ['heli', .9], ['bomb', foes.length > 4 ? 1.2 * P.counter : 0]];
     let r = Math.random() * opts.reduce((s, o) => s + o[1], 0);
     for (const o of opts) { r -= o[1]; if (r <= 0) { tm.want = o[0]; break; } }
     tm.wantX = 0;
   }
   if (tm.ink < COST[tm.want]) { tm.aiT = .3; return; }
-  const d = ti ? -1 : 1, near = ti ? W - 160 : 160, far = ti ? W - DROP + 30 : DROP - 30;
   const k = tm.want;
   let x = tm.wantX || near + (far - near) * Math.pow(Math.random(), .6);
   if (k === 'tank') x = near + (far - near) * R(.05, .5);
-  if (k === 'bomb') x = foes.length ? pick(foes).x : near;
+  if (k === 'bomb') {
+    x = foes.length ? pick(foes).x : near;
+    if (P.smartBomb && foes.length) {
+      let best = -1;
+      for (const f of foes) { if (f.kind === 'heli') continue; const n = foes.reduce((c, o) => c + (o.kind !== 'heli' && Math.abs(o.x - f.x) < 70), 0); if (n > best) { best = n; x = f.x; } }
+    }
+  }
   const fail = buy(ti, k, x);
   tm.want = null;
   if (!fail && k === 'tank') { tm.want = 'sol'; tm.wantX = x - d * 25; }
-  tm.aiT = fail ? 2 : R(.5, 1.8);
+  tm.aiT = fail ? 2 : R(P.think[0], P.think[1]);
 }
 
 function update(dt) {
   time += dt; bt = reduce ? 0 : Math.floor(time * 7);
-  if (mode === 'draw') return;
+  if (mode === 'draw' || mode === 'plan') return;
   if (isGuest() && mode !== 'title') return guestTick(dt);
   if (winner === null) {
     if (mode === 'battle') stats.t += dt;
-    const redInc = mode === 'battle' && !twoP && !net ? Math.min(9, 5.2 + stats.t * .012) : 6;
+    const D = DIFF[diff], redInc = mode === 'battle' && !twoP && !net ? Math.min(D.max, D.inc + stats.t * D.ramp) : 6;
+    if (free && mode === 'battle') for (const it of plan) if (!spawned.has(it.id) && it.t <= stats.t) { spawned.add(it.id); spawnUnit(it.team, it.k, it.x, true); }
     teams[0].ink = Math.min(teams[0].cap, teams[0].ink + 6 * dt);
     teams[1].ink = Math.min(teams[1].cap, teams[1].ink + redInc * dt);
-    if (mode === 'title' || (!twoP && !net)) aiThink(1, dt);
+    if (mode === 'title' || (!twoP && !net && !free)) aiThink(1, dt);
     if (mode === 'title') aiThink(0, dt);
   } else if (mode === 'title') { endT += dt; if (endT > 4) { genHills(); resetBattle(); } }
   for (const u of units) {
@@ -535,7 +603,7 @@ function hpTick(u, y) {
   ctx.beginPath(); ln(u.x - 12, y, u.x - 12 + 24 * u.hp / u.max, y, u.sd + 70); ink(TEAM[u.team], 2.4, .8);
 }
 function drawTank(u) {
-  const sd = u.sd, col = u.team < 0 ? C.pencil : TEAM[u.team];
+  const sd = u.sd, col = u.team >= 0 ? TEAM[u.team] : u.crew >= 0 ? TEAM[u.crew] : C.pencil;
   if (u.state === 'para') {
     ctx.beginPath(); ln(u.x - 16, u.y - 16, u.x - 30, u.y - 70, sd + 80); ln(u.x + 16, u.y - 16, u.x + 30, u.y - 70, sd + 84); ln(u.x, u.y - 22, u.x, u.y - 70, sd + 88);
     chute(u.x, u.y - 70, 30, sd); ink(C.pencil, 1.8);
@@ -691,8 +759,43 @@ function drawFx() {
   ctx.fillStyle = C.pencil;
   for (const p of parts) ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4);
 }
+function ghostAt(team, k, x, sd) {
+  const g = ground(x), d = team ? -1 : 1;
+  if (k === 'sol' || k === 'baz') drawSol({ x, y: g, sd, team, type: k === 'baz' ? 'baz' : 'rifle', state: 'walk', aim: team ? Math.PI : 0, anim: 1.2, kneel: false });
+  else if (k === 'tank') drawTank({ x, y: g, sd, team, state: 'go', aim: team ? Math.PI : 0, tilt: Math.atan2(ground(x + 15) - ground(x - 15), 30), hp: 1, max: 1 });
+  else if (k === 'heli') drawHeli({ x, y: Math.max(70, g - 175), sd, team, rot: 0, hp: 1, max: 1 });
+  else {
+    drawPlane({ team, d, x, y: 75, sd });
+    ctx.beginPath(); ctx.setLineDash([4, 8]); ctx.moveTo(x, 88); ctx.lineTo(x, g - 12); ink(TEAM[team], 1.4, .5); ctx.setLineDash([]);
+    ctx.beginPath(); ln(x - 8, g - 16, x + 8, g, sd); ln(x + 8, g - 16, x - 8, g, sd + 4); ink(TEAM[team], 2.4);
+  }
+}
+function ghostTop(it) {
+  const g = ground(it.x);
+  return it.k === 'heli' ? Math.max(70, g - 175) - 22 : it.k === 'bomb' ? 52 : it.k === 'tank' ? g - 40 : g - 34;
+}
+function hitPlan(p) {
+  let best = null, bd = 1e9;
+  for (const it of plan) {
+    const g = ground(it.x), cy = it.k === 'heli' ? Math.max(70, g - 175) : it.k === 'bomb' ? g - 8 : g - 12, r = it.k === 'tank' || it.k === 'heli' ? 28 : 20;
+    const dd = Math.hypot(p.x - it.x, (p.y - cy) * .8);
+    if (dd < r && dd < bd) { bd = dd; best = it; }
+    if (it.k === 'bomb' && Math.hypot(p.x - it.x, p.y - 75) < 28 && 0 < bd) { bd = 0; best = it; }
+  }
+  return best;
+}
+function drawPlan() {
+  for (const it of plan) ghostAt(it.team, it.k, it.x, it.id * 13);
+  ctx.font = `15px ${FONT}`; ctx.textAlign = 'center';
+  for (const it of plan) {
+    const y = ghostTop(it);
+    if (it === sel) { ctx.beginPath(); ctx.setLineDash([4, 5]); ctx.ellipse(it.x, y + 18, 24, 26, 0, 0, 7); ink(C.pencil, 1.4, .7); ctx.setLineDash([]); }
+    ctx.fillStyle = TEAM[it.team]; ctx.fillText(it.t.toFixed(1) + 's', it.x, y - 6);
+  }
+  if (palDrag && palDrag.active && palDrag.over) ghostAt(palDrag.team, palDrag.k, palDrag.x, 7);
+}
 function setCam() {
-  if (mode === 'draw' || (twoP && mode !== 'title')) { cam.s = Math.min(cw / W, ch / H); cam.ox = (cw - W * cam.s) / 2; cam.oy = (ch - H * cam.s) / 2; cam.viewW = W; return; }
+  if (mode === 'draw' || (twoP && mode !== 'title') || (freeOn() && cw >= 760)) { cam.s = Math.min(cw / W, ch / H); cam.ox = (cw - W * cam.s) / 2; cam.oy = (ch - H * cam.s) / 2; cam.viewW = W; return; }
   let s = ch / H; if (W * s < cw) s = cw / W;
   cam.s = s; cam.viewW = cw / s;
   const max = W - cam.viewW;
@@ -705,7 +808,7 @@ function render() {
   ctx.setTransform(s, 0, 0, s, cam.ox * dpr, cam.oy * dpr);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   drawSky();
-  if (mode === 'battle' && (twoP || (tl[me] !== 'heli' && tl[me] !== 'bomb'))) {
+  if (mode === 'battle' && !free && (twoP || (tl[me] !== 'heli' && tl[me] !== 'bomb'))) {
     const lx = twoP ? W / 2 : me ? W - DROP : DROP, lc = twoP ? C.pencil : TEAM[me];
     ctx.beginPath(); ctx.setLineDash([8, 9]); ctx.moveTo(lx, 50); ctx.lineTo(lx, ground(lx)); ink(lc, 1.6, .5); ctx.setLineDash([]);
     ctx.globalAlpha = .7; ctx.font = `15px ${FONT}`;
@@ -724,8 +827,9 @@ function render() {
     ctx.beginPath(); ctx.moveTo(x - 7, 72); ctx.lineTo(x + 7, 72); ctx.lineTo(x, 84); ctx.closePath(); ctx.fillStyle = TEAM[ti]; ctx.globalAlpha = .8; ctx.fill();
     ctx.font = `15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(TOOLS.find(t => t.id === tl[ti]).name, x, 66); ctx.globalAlpha = 1;
   }
-  if (mode === 'battle' && !twoP && hover && winner === null) {
-    ctx.beginPath(); ctx.setLineDash([3, 7]); ctx.moveTo(hover.x, 0); ctx.lineTo(hover.x, ground(hover.x)); ink(TEAM[me], 1.4, .45); ctx.setLineDash([]);
+  if (mode === 'plan') drawPlan();
+  if ((mode === 'battle' && !twoP && !free) || mode === 'plan') if (hover && winner === null && !(pd && pd.item)) {
+    ctx.beginPath(); ctx.setLineDash([3, 7]); ctx.moveTo(hover.x, 0); ctx.lineTo(hover.x, ground(hover.x)); ink(TEAM[mode === 'plan' ? pen : me], 1.4, .45); ctx.setLineDash([]);
   }
   if (mode !== 'draw' && cam.viewW < W - 1) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -769,22 +873,59 @@ function sfx(k) {
 function setMode(m) {
   mode = m;
   $('titleCard').hidden = m !== 'title'; $('drawBar').hidden = m !== 'draw'; $('overCard').hidden = m !== 'over';
-  $('tools').inert = m !== 'battle';
-  const two = twoP && m !== 'title';
-  $('tools').classList.toggle('two', two); $('p0').hidden = !(two || me === 0); $('p1').hidden = !(two || me === 1);
+  $('menu').hidden = m === 'title';
+  $('tools').inert = !(m === 'battle' || m === 'plan');
+  const two = twoP && m !== 'title', fr = freeOn() && m !== 'draw';
+  $('tools').classList.toggle('two', two); $('tools').classList.toggle('free', fr);
+  $('freeTop').hidden = $('freeTl').hidden = !fr;
+  $('pens').hidden = $('btnErase').hidden = $('btnClear').hidden = !(fr && m === 'plan');
+  $('btnPlay').textContent = m === 'plan' ? 'Play' : 'Stop';
+  $('playhead').hidden = m === 'plan';
+  const side = fr ? pen : me;
+  $('p0').hidden = !(two || (side === 0 && !(fr && m !== 'plan'))); $('p1').hidden = !(two || (side === 1 && !(fr && m !== 'plan')));
   if (two) $('hint').textContent = 'Tap your own half of the page, or use the keys. Bombers go after the other side\u2019s lead unit.';
+  else if (fr) freeHint();
   else selectTool(me, tl[me]);
+  if (fr) renderTl();
+  $('btnDraw').textContent = 'Draw the battlefield';
+  $('btnQuick').textContent = free ? 'Place armies on these hills' : 'Fight on these hills';
+  $('btnFight').textContent = free ? 'Place armies' : 'Fight!';
+}
+function freeHint() {
+  $('hint').textContent = mode === 'plan'
+    ? (plan.length ? 'Drag a unit onto the page, or pick one and tap where it goes. Drag units on the page to move them, and drag the timeline to change when they arrive.'
+      : 'Pick a pen colour, then drag units onto the page in the order you want them to arrive.')
+    : 'Watching the battle. You can still drag units that have not dropped in yet along the timeline.';
 }
 function setPlayers(n) {
   if (n !== 3) { if (net) netClose(''); killPeer(); }
-  twoP = n === 2;
-  [1, 2, 3].forEach(k => $('m' + k).setAttribute('aria-pressed', k === n));
-  $('keysHelp').hidden = n !== 2; $('onlineBox').hidden = n !== 3;
+  pmode = n; twoP = n === 2; free = n === 4;
+  [1, 2, 3, 4].forEach(k => $('m' + k).setAttribute('aria-pressed', k === n));
+  $('keysHelp').hidden = n !== 2; $('onlineBox').hidden = n !== 3; $('diffRow').hidden = n !== 1; $('freeHelp').hidden = n !== 4;
   $('startRow').hidden = n === 3 && !(net && net.role === 'host');
+  $('btnQuick').textContent = free ? 'Place armies on these hills' : 'Fight on these hills';
+  $('btnFight').textContent = free ? 'Place armies' : 'Fight!';
+}
+function setDiff(d) {
+  diff = d;
+  for (const k in DIFF) $('d-' + k).setAttribute('aria-pressed', k === d);
+  try { localStorage.setItem('shw-diff', d); } catch (e) {}
+}
+function toMenu() {
+  if (net) netClose('');
+  me = 0; restoreTerrain(); resetBattle(); setMode('title'); setPlayers(pmode);
 }
 function restoreTerrain() { hmap.set(saved); regrass(); }
+function startPlan() { restoreTerrain(); resetBattle(); cam.x = 0; setMode('plan'); }
+function playPlan() {
+  if (!plan.length) return;
+  restoreTerrain(); resetBattle(); spawned.clear(); setMode('battle');
+}
 function startBattle() {
-  restoreTerrain(); resetBattle(); cam.x = 0; cur[0] = 400; cur[1] = W - 400; evq = []; setMode('battle');
+  if (free) return startPlan();
+  restoreTerrain(); resetBattle(); cam.x = 0; cur[0] = 400; cur[1] = W - 400; evq = [];
+  if (!twoP && !net) teams[1].cap = DIFF[diff].cap;
+  setMode('battle');
   if (net && net.role === 'host') net.send({ t: 'start', h: Array.from(saved, v => Math.round(v * 10) / 10) });
 }
 function startDraw() { restoreTerrain(); resetBattle(); setMode('draw'); }
@@ -792,12 +933,17 @@ function showOver() {
   if (mode !== 'battle') return;
   const win = winner === 0, t = Math.floor(stats.t), clock = `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
   const flat = `${win ? 'Red' : 'Blue'} fort flattened in ${clock}.`;
-  if (net) {
+  $('btnAgain').textContent = free ? 'Replay' : 'Rematch';
+  $('btnNew').textContent = free ? 'Edit the plan' : 'Draw a new page';
+  if (free) {
+    $('overH').textContent = win ? 'Blue pen wins!' : 'Red pen wins!';
+    $('overP').textContent = flat;
+  } else if (net) {
     $('overH').textContent = winner === me ? 'You win!' : 'You lose.';
     $('overP').textContent = flat + (isGuest() ? ' Waiting for blue to start a rematch.' : '');
   } else {
     $('overH').textContent = win ? 'Blue pen wins!' : twoP ? 'Red pen wins!' : 'Red pen wins.';
-    $('overP').textContent = twoP ? flat : (win ? flat : `Your fort lasted ${clock}.`) + ` You drew ${stats.drawn} units and crossed out ${stats.kills} of theirs.`;
+    $('overP').textContent = twoP ? flat : `${DIFF[diff].name} computer. ` + (win ? flat : `Your fort lasted ${clock}.`) + ` You drew ${stats.drawn} units and crossed out ${stats.kills} of theirs.`;
   }
   $('overRow').hidden = isGuest();
   setMode('over');
@@ -837,7 +983,7 @@ const HINTS = {
 function selectTool(ti, id) {
   tl[ti] = id;
   for (const b of document.querySelectorAll(`.p${ti} .tool`)) b.setAttribute('aria-pressed', b.dataset.id === id);
-  if (!(twoP && mode !== 'title') && ti === me) $('hint').textContent = HINTS[id];
+  if (!(twoP && mode !== 'title') && !freeOn() && ti === me) $('hint').textContent = HINTS[id];
 }
 
 /* ---------- online play: the host runs the battle, the guest sends orders and draws what the host reports ---------- */
@@ -873,7 +1019,7 @@ function applySnap(o) {
     if (e.type === 'crater') crater(e.x, e.r, e.depth);
     else { fx[fx.length] = e; if (e.type === 'boom') { for (let i = 0; i < 7; i++) parts.push({ x: e.x, y: e.y, vx: R(-130, 130), vy: R(-230, -40), life: R(.4, .9) }); sfx('boom'); } }
   }
-  if (o.w !== null && winner === null) { winner = o.w; setTimeout(showOver, 1600); }
+  if (o.w !== null && winner === null) { winner = o.w; overLater(); }
 }
 function guestTick(dt) {
   const ex = performance.now() - lastSnap < 250;
@@ -947,6 +1093,81 @@ function joinGame(raw) {
     pr.on('error', e => { if (!net) setMsg(e.type === 'peer-unavailable' ? `No game found with the code ${code}.` : NOLOAD); });
   }).catch(() => setMsg(NOLOAD));
 }
+const KNAME = { sol: 'trooper', baz: 'bazooka trooper', tank: 'tank', heli: 'chopper', bomb: 'bomber run' };
+const round1 = v => Math.round(v * 10) / 10;
+function placeAt(team, k, p) {
+  if (plan.length >= 120) { $('hint').textContent = 'The plan is full. Erase some units first.'; return; }
+  const now = performance.now() / 1000;
+  const t = plan.length ? round1(clamp(lastPlaceT + Math.min(3, now - lastPlaceReal), 0, 120)) : 0;
+  lastPlaceReal = now; lastPlaceT = t;
+  const it = { id: uid++, team, k, x: Math.round(clamp(p.x, 40, W - 40)), t };
+  plan.push(it); sel = it; sfx('blip'); renderTl(); freeHint();
+}
+function eraseSel() {
+  if (!sel || mode !== 'plan') return;
+  plan = plan.filter(it => it !== sel); sel = null; renderTl(); freeHint();
+}
+function describe(it) { return `${it.team ? 'Red' : 'Blue'} ${KNAME[it.k]} drops in at ${it.t.toFixed(1)}s`; }
+function tlRead() {
+  $('tlRead').textContent = sel ? describe(sel) + (mode === 'plan' ? '. Drag it along the timeline to change that.' : '')
+    : plan.length ? `${plan.length} unit${plan.length > 1 ? 's' : ''} on the timeline. Select one to see when it drops in.` : 'Units you place appear on this timeline.';
+  $('btnErase').disabled = !sel; $('btnClear').disabled = $('btnPlay').disabled = !plan.length && mode === 'plan';
+}
+function renderTl() {
+  const tr = $('track'), wpx = Math.max(120, tr.clientWidth);
+  tlT = Math.max(15, Math.ceil((Math.max(0, ...plan.map(it => it.t)) + 4) / 5) * 5);
+  for (const el of [...tr.querySelectorAll('.chip,.tick')]) el.remove();
+  for (let t = 0; t <= tlT; t += 5) { const k = document.createElement('span'); k.className = 'tick'; k.style.left = `clamp(9px, ${t / tlT * 100}%, calc(100% - 14px))`; k.textContent = t + 's'; tr.append(k); }
+  const gap = 36 / wpx * tlT, lanes = [];
+  for (const it of [...plan].sort((a, b) => a.t - b.t)) {
+    let l = lanes.findIndex(e => e <= it.t - gap);
+    if (l < 0) l = lanes.length < 4 ? lanes.length : lanes.indexOf(Math.min(...lanes));
+    lanes[l] = it.t;
+    const c = document.createElement('button');
+    c.type = 'button'; c.className = `chip t${it.team}` + (it === sel ? ' sel' : '') + (spawned.has(it.id) && mode !== 'plan' ? ' done' : '');
+    c.style.left = `clamp(17px, ${it.t / tlT * 100}%, calc(100% - 17px))`; c.style.top = (4 + l * 27) + 'px';
+    c.setAttribute('aria-label', describe(it)); c.dataset.id = it.id;
+    const im = document.createElement('img'); im.alt = ''; im.src = ICON[it.team][it.k]; c.append(im);
+    tr.append(c);
+  }
+  tr.style.height = (Math.max(1, lanes.length) * 27 + 24) + 'px';
+  tlRead();
+}
+function chipOf(id) { return plan.find(it => it.id === +id); }
+$('track').addEventListener('pointerdown', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const it = chipOf(c.dataset.id); if (!it || spawned.has(it.id) && mode !== 'plan') return;
+  sel = it; for (const o of $('track').querySelectorAll('.chip')) o.classList.toggle('sel', o === c);
+  tlDrag = { it, c, sx: e.clientX, st: it.t, w: $('track').clientWidth };
+  try { c.setPointerCapture(e.pointerId); } catch (err) {}
+  tlRead(); e.preventDefault();
+});
+$('track').addEventListener('pointermove', e => {
+  if (!tlDrag) return;
+  const d = tlDrag, t = round1(clamp(d.st + (e.clientX - d.sx) / d.w * tlT, mode === 'plan' ? 0 : stats.t, 120));
+  d.it.t = t; d.c.style.left = `clamp(17px, ${Math.min(100, t / tlT * 100)}%, calc(100% - 17px))`; tlRead();
+});
+const endTl = () => { if (tlDrag) { tlDrag = null; renderTl(); } };
+$('track').addEventListener('pointerup', endTl); $('track').addEventListener('pointercancel', endTl);
+$('track').addEventListener('keydown', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  const it = chipOf(c.dataset.id); if (!it) return;
+  const dd = e.key === 'ArrowLeft' ? -.5 : e.key === 'ArrowRight' ? .5 : 0;
+  if (dd && !(spawned.has(it.id) && mode !== 'plan')) { e.stopPropagation(); e.preventDefault(); sel = it; it.t = round1(clamp(it.t + dd, mode === 'plan' ? 0 : stats.t, 120)); renderTl(); $('track').querySelector(`[data-id="${it.id}"]`)?.focus(); }
+});
+$('track').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { sel = chipOf(c.dataset.id); tlRead(); } });
+function overCanvas(x, y) { const r = cv.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
+document.addEventListener('pointermove', e => {
+  if (!palDrag) return;
+  if (Math.hypot(e.clientX - palDrag.sx, e.clientY - palDrag.sy) > 6) palDrag.active = true;
+  palDrag.over = overCanvas(e.clientX, e.clientY); if (palDrag.over) palDrag.x = world(e).x;
+});
+document.addEventListener('pointerup', e => {
+  if (!palDrag) return;
+  const d = palDrag; palDrag = null;
+  if (d.active && overCanvas(e.clientX, e.clientY)) placeAt(d.team, d.k, world(e));
+});
+document.addEventListener('pointercancel', () => { palDrag = null; });
 function world(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - cam.ox) / cam.s, y: (e.clientY - r.top - cam.oy) / cam.s }; }
 function scribble(a, b) {
   const i0 = clamp(Math.round(Math.min(a.x, b.x) / S), 0, N - 1), i1 = clamp(Math.round(Math.max(a.x, b.x) / S), 0, N - 1);
@@ -954,7 +1175,8 @@ function scribble(a, b) {
 }
 let pd = null;
 cv.addEventListener('pointerdown', e => {
-  const p = world(e); pd = { sx: e.clientX, cx: cam.x, moved: false, last: p };
+  const p = world(e); pd = { sx: e.clientX, cx: cam.x, moved: false, last: p, item: mode === 'plan' ? hitPlan(p) : null };
+  if (pd.item) { sel = pd.item; renderTl(); }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   if (mode === 'draw') scribble(p, p);
 });
@@ -962,6 +1184,7 @@ cv.addEventListener('pointermove', e => {
   const p = world(e); hover = e.pointerType === 'mouse' ? p : null;
   if (!pd) return;
   if (mode === 'draw') { scribble(pd.last, p); pd.last = p; return; }
+  if (pd.item) { pd.item.x = Math.round(clamp(p.x, 40, W - 40)); return; }
   const dx = e.clientX - pd.sx;
   if (Math.abs(dx) > 8) pd.moved = true;
   if (pd.moved && mode !== 'title') cam.x = pd.cx - dx / cam.s;
@@ -969,7 +1192,8 @@ cv.addEventListener('pointermove', e => {
 function release(e) {
   if (!pd) return;
   if (mode === 'draw') finishTerrain();
-  else if (mode === 'battle' && (twoP || !pd.moved) && e.type === 'pointerup') { const p = world(e); act(twoP ? (p.x > W / 2 ? 1 : 0) : me, p); }
+  else if (mode === 'plan' && !pd.item && !pd.moved && e.type === 'pointerup') placeAt(pen, tl[pen], world(e));
+  else if (mode === 'battle' && !free && (twoP || !pd.moved) && e.type === 'pointerup') { const p = world(e); act(twoP ? (p.x > W / 2 ? 1 : 0) : me, p); }
   pd = null;
 }
 cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
@@ -977,7 +1201,13 @@ cv.addEventListener('pointerleave', () => { hover = null; });
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.key] = true;
-  if (mode !== 'battle') return;
+  if (mode === 'plan') {
+    const n = +e.key;
+    if (n >= 1 && n <= 5) selectTool(pen, TOOLS[n - 1].id);
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); eraseSel(); }
+    return;
+  }
+  if (mode !== 'battle' || free) return;
   const n = +e.key;
   if (!twoP) { if (n >= 1 && n <= 5) selectTool(me, TOOLS[n - 1].id); return; }
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -1000,6 +1230,7 @@ function buildTools() {
     const co = document.createElement('span'); co.className = 'cost'; co.innerHTML = `${t.cost}<i> ink</i>`;
     b.append(ic, nm, co); $('toolrow' + ti).append(b);
     b.addEventListener('click', () => selectTool(ti, t.id));
+    b.addEventListener('pointerdown', e => { if (mode === 'plan') { selectTool(ti, t.id); palDrag = { team: ti, k: t.id, sx: e.clientX, sy: e.clientY, active: false, over: false, x: 0 }; } });
     ctx = ic.getContext('2d'); ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const base = { sd: 5, team: ti, state: 'go', aim: ti ? Math.PI + .15 : -.15, anim: 1, tilt: 0, hp: 1, max: 1 };
     if (t.id === 'sol') drawSol({ ...base, x: 26, y: 32, type: 'rifle' });
@@ -1007,6 +1238,7 @@ function buildTools() {
     else if (t.id === 'tank') drawTank({ ...base, x: 26, y: 30 });
     else if (t.id === 'heli') { ctx.scale(.85, .85); drawHeli({ ...base, x: ti ? 26 : 36, y: 22 }); }
     else { ctx.scale(.85, .85); drawPlane({ sd: 5, team: ti, d: ti ? -1 : 1, x: 31, y: 16 }); ctx.fillStyle = C.pencil; for (const [x, y] of [[24, 30], [34, 36]]) { ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); } }
+    ICON[ti][t.id] = ic.toDataURL();
     ctx = mainCtx;
   });
   selectTool(0, 'sol'); selectTool(1, 'sol');
@@ -1018,7 +1250,11 @@ function hud() {
     const inkv = mode === 'battle' || mode === 'over' ? teams[ti].ink : 0;
     $('inkBar' + ti).style.width = (inkv / teams[ti].cap * 100).toFixed(1) + '%';
     $('inkNum' + ti).textContent = Math.floor(inkv);
-    for (const t of TOOLS) $(`tool-${ti}-${t.id}`).classList.toggle('poor', inkv < t.cost);
+    for (const t of TOOLS) $(`tool-${ti}-${t.id}`).classList.toggle('poor', !freeOn() && inkv < t.cost);
+  }
+  if (freeOn() && mode !== 'plan' && !$('freeTl').hidden) {
+    $('playhead').style.left = Math.min(100, stats.t / tlT * 100) + '%';
+    for (const c of $('track').querySelectorAll('.chip')) c.classList.toggle('done', spawned.has(+c.dataset.id));
   }
 }
 function resize() {
@@ -1030,6 +1266,15 @@ function resize() {
 $('m1').addEventListener('click', () => setPlayers(1));
 $('m2').addEventListener('click', () => setPlayers(2));
 $('m3').addEventListener('click', () => setPlayers(3));
+$('m4').addEventListener('click', () => setPlayers(4));
+for (const k in DIFF) $('d-' + k).addEventListener('click', () => setDiff(k));
+$('menu').addEventListener('click', toMenu);
+const setPen = ti => { pen = ti; $('pen0').setAttribute('aria-pressed', ti === 0); $('pen1').setAttribute('aria-pressed', ti === 1); setMode(mode); };
+$('pen0').addEventListener('click', () => setPen(0));
+$('pen1').addEventListener('click', () => setPen(1));
+$('btnPlay').addEventListener('click', () => { initAudio(); if (mode === 'plan') playPlan(); else startPlan(); });
+$('btnErase').addEventListener('click', eraseSel);
+$('btnClear').addEventListener('click', () => { if (mode !== 'plan') return; plan = []; sel = null; renderTl(); freeHint(); });
 $('btnHost').addEventListener('click', hostGame);
 $('btnJoin').addEventListener('click', () => joinGame($('codeIn').value));
 $('codeIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') joinGame($('codeIn').value); });
@@ -1042,8 +1287,8 @@ $('btnDraw').addEventListener('click', () => { initAudio(); startDraw(); });
 $('btnQuick').addEventListener('click', () => { initAudio(); startBattle(); });
 $('btnRand').addEventListener('click', genHills);
 $('btnFight').addEventListener('click', startBattle);
-$('btnAgain').addEventListener('click', startBattle);
-$('btnNew').addEventListener('click', startDraw);
+$('btnAgain').addEventListener('click', () => free ? playPlan() : startBattle());
+$('btnNew').addEventListener('click', () => free ? startPlan() : startDraw());
 $('snd').addEventListener('click', e => {
   muted = !muted; if (!muted) initAudio();
   e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on'; e.currentTarget.setAttribute('aria-pressed', !muted);
@@ -1062,14 +1307,15 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function start() {
-  genHills(); resetBattle(); buildTools(); resize();
+  genHills(); resetBattle(); buildTools(); resize(); setDiff(diff);
+  new ResizeObserver(() => { if (freeOn() && !tlDrag) renderTl(); }).observe($('track'));
   new ResizeObserver(resize).observe($('stage'));
   for (let i = 0; i < 900; i++) update(1 / 30);   // open mid-battle so the first frame already shows a war
   requestAnimationFrame(frame);
   let room = ''; try { room = new URLSearchParams(location.search).get('room') || ''; } catch (e) {}
   if (room) { setPlayers(3); $('codeIn').value = room.slice(0, 4).toUpperCase(); joinGame(room); }
 }
-window.__shw = { attach: netOpen, get state() { return { mode, winner, twoP, me, online: net && net.role, fx: fx.length, shots: shots.length, ink1: teams[1] && teams[1].ink, units: units.length, red: units.filter(u => u.team === 1).length, ink: teams[0] && teams[0].ink, t: stats.t }; }, step: n => { for (let i = 0; i < n; i++) update(1 / 30); } };
+window.__shw = { attach: netOpen, get state() { return { mode, winner, twoP, free, diff, plan: plan.length, spawned: spawned.size, blue: units.filter(u => u.team === 0).length, me, online: net && net.role, fx: fx.length, shots: shots.length, ink1: teams[1] && teams[1].ink, units: units.length, red: units.filter(u => u.team === 1).length, ink: teams[0] && teams[0].ink, t: stats.t }; }, step: n => { for (let i = 0; i < n; i++) update(1 / 30); } };
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start();
 })();
 </script>
