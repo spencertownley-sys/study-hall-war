@@ -1,0 +1,8 @@
+# Files in the repository that are not part of the game.
+README.md
+build.sh
+wrangler.jsonc
+.assetsignore
+.git*
+.wrangler
+node_modules
